@@ -97,7 +97,7 @@ export function VideoPlayerModal({
   const [showSubPanel, setShowSubPanel] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [subtitlesEnabled, setSubtitlesEnabled] = useState(true);
-  const [useEqForVideo, setUseEqForVideo] = useState(false);
+  const [useEqForVideo, setUseEqForVideo] = useState(() => audioEngine.needsDspProcessing());
   const [codecError, setCodecError] = useState<string | null>(null);
   const [speedHudText, setSpeedHudText] = useState<string | null>(null);
 

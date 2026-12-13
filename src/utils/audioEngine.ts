@@ -27,27 +27,30 @@ function createImpulseResponse(
 
 function createAtmosImpulseResponse(ctx: AudioContext): AudioBuffer {
   const sampleRate = ctx.sampleRate;
-  const durationSec = 0.48;
+  const durationSec = 0.42;
   const length = Math.floor(sampleRate * durationSec);
   const impulse = ctx.createBuffer(2, length, sampleRate);
-  const preDelaySamples = Math.floor(0.006 * sampleRate);
+  const preDelaySamples = Math.floor(0.008 * sampleRate);
 
-  const tapsL = [0.009, 0.017, 0.029, 0.044, 0.068];
-  const tapsR = [0.012, 0.022, 0.035, 0.052, 0.074];
+  // Reflexiones tempranas asimétricas L/R para sensación envolvente 3D limpia sin eco metálico
+  const tapsL = [0.009, 0.016, 0.027, 0.041, 0.059];
+  const tapsR = [0.012, 0.021, 0.034, 0.049, 0.066];
 
   for (let ch = 0; ch < 2; ch++) {
     const channelData = impulse.getChannelData(ch);
     const taps = ch === 0 ? tapsL : tapsR;
     for (let t = 0; t < taps.length; t++) {
       const idx = Math.min(length - 1, Math.floor(taps[t] * sampleRate));
-      channelData[idx] += (t % 2 === 0 ? 1 : -1) * (0.28 / (t + 1));
+      const sign = ch === 0 ? (t % 2 === 0 ? 1 : -1) : (t % 2 === 0 ? -1 : 1);
+      channelData[idx] += sign * (0.26 / (t + 1));
     }
+    let lpPrev = 0;
     for (let i = preDelaySamples; i < length; i++) {
       const n = i - preDelaySamples;
-      const env = Math.pow(1 - n / (length - preDelaySamples), 3.4);
+      const env = Math.pow(1 - n / (length - preDelaySamples), 3.6);
       const white = Math.random() * 2 - 1;
-      const prev = i > 0 ? channelData[i - 1] : 0;
-      channelData[i] += (prev * 0.35 + white * 0.65) * env * 0.3;
+      lpPrev = lpPrev * 0.55 + white * 0.45;
+      channelData[i] += lpPrev * env * 0.22;
     }
   }
   return impulse;
@@ -75,8 +78,21 @@ class VishaAudioEngine {
   private crossfeedDelayR: DelayNode | null = null;
   private crossfeedFilterL: BiquadFilterNode | null = null;
   private crossfeedFilterR: BiquadFilterNode | null = null;
+
+  // Expansor estéreo Mid/Side (>220 Hz) para escena amplia en JBL / Bose / Dolby Atmos
+  private sideSplitter: ChannelSplitterNode | null = null;
+  private sidePosL: GainNode | null = null;
+  private sideNegR: GainNode | null = null;
+  private sideHighPass: BiquadFilterNode | null = null;
+  private sideAmountGain: GainNode | null = null;
+  private sideInvertGain: GainNode | null = null;
+  private sideMerger: ChannelMergerNode | null = null;
+
   private convolverNode: ConvolverNode | null = null;
   private wetGain: GainNode | null = null;
+
+  // Limitador protector final anti-distorsión antes del volumen maestro
+  private limiterNode: DynamicsCompressorNode | null = null;
   private masterGain: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
 
@@ -86,6 +102,7 @@ class VishaAudioEngine {
 
   private isCrossfeedConnected = false;
   private isConvolverConnected = false;
+  private isSideConnected = false;
   private isProcessingChainConnected = false;
 
   private lastEqSettings: EqualizerSettings | null = null;
@@ -129,7 +146,7 @@ class VishaAudioEngine {
 
       this.hpSubFilter = ctx.createBiquadFilter();
       this.hpSubFilter.type = 'lowshelf';
-      this.hpSubFilter.frequency.value = 60;
+      this.hpSubFilter.frequency.value = 80;
       this.hpSubFilter.gain.value = 0;
 
       this.hpMidFilter = ctx.createBiquadFilter();
@@ -141,24 +158,26 @@ class VishaAudioEngine {
       this.hpHighFilter = ctx.createBiquadFilter();
       this.hpHighFilter.type = 'peaking';
       this.hpHighFilter.frequency.value = 3400;
-      this.hpHighFilter.Q.value = 1.2;
+      this.hpHighFilter.Q.value = 1.1;
       this.hpHighFilter.gain.value = 0;
 
       this.hpAirFilter = ctx.createBiquadFilter();
       this.hpAirFilter.type = 'highshelf';
-      this.hpAirFilter.frequency.value = 10000;
+      this.hpAirFilter.frequency.value = 9500;
       this.hpAirFilter.gain.value = 0;
 
+      // Compresor dinámico opcional (solo para Nocturno o Normalizador activo)
       this.compressorNode = ctx.createDynamicsCompressor();
-      this.compressorNode.threshold.value = -2;
-      this.compressorNode.knee.value = 12;
+      this.compressorNode.threshold.value = -1;
+      this.compressorNode.knee.value = 0;
       this.compressorNode.ratio.value = 1;
-      this.compressorNode.attack.value = 0.005;
-      this.compressorNode.release.value = 0.2;
+      this.compressorNode.attack.value = 0.008;
+      this.compressorNode.release.value = 0.22;
 
       this.dryGain = ctx.createGain();
       this.dryGain.gain.value = 1;
 
+      // Crossfeed binaural suave
       this.crossfeedSplitter = ctx.createChannelSplitter(2);
       this.crossfeedMerger = ctx.createChannelMerger(2);
       this.crossfeedDelayL = ctx.createDelay(0.05);
@@ -177,9 +196,34 @@ class VishaAudioEngine {
       this.crossfeedGain = ctx.createGain();
       this.crossfeedGain.gain.value = 0;
 
+      // Expansor estéreo Mid/Side (>220 Hz) para escenario 3D limpio
+      this.sideSplitter = ctx.createChannelSplitter(2);
+      this.sidePosL = ctx.createGain();
+      this.sidePosL.gain.value = 1;
+      this.sideNegR = ctx.createGain();
+      this.sideNegR.gain.value = -1;
+      this.sideHighPass = ctx.createBiquadFilter();
+      this.sideHighPass.type = 'highpass';
+      this.sideHighPass.frequency.value = 220;
+      this.sideHighPass.Q.value = 0.707;
+      this.sideAmountGain = ctx.createGain();
+      this.sideAmountGain.gain.value = 0;
+      this.sideInvertGain = ctx.createGain();
+      this.sideInvertGain.gain.value = -1;
+      this.sideMerger = ctx.createChannelMerger(2);
+
+      // Convolver espacial
       this.convolverNode = ctx.createConvolver();
       this.wetGain = ctx.createGain();
       this.wetGain.gain.value = 0;
+
+      // Limitador mastering protector al final (evita cualquier saturación o distorsión en picos)
+      this.limiterNode = ctx.createDynamicsCompressor();
+      this.limiterNode.threshold.value = -1.2;
+      this.limiterNode.knee.value = 2;
+      this.limiterNode.ratio.value = 16;
+      this.limiterNode.attack.value = 0.001;
+      this.limiterNode.release.value = 0.085;
 
       this.masterGain = ctx.createGain();
       this.masterGain.gain.value = 1;
@@ -188,7 +232,7 @@ class VishaAudioEngine {
       this.analyser.fftSize = 128;
       this.analyser.smoothingTimeConstant = 0.85;
 
-      // Cableado interno fijo de la cadena EQ (se conecta bajo demanda para ahorrar CPU)
+      // Cadena principal de tono (sin aplastar graves antes del limitador)
       let cursor: AudioNode = this.preampNode;
       for (const band of this.eqFilters) {
         cursor.connect(band);
@@ -202,9 +246,9 @@ class VishaAudioEngine {
       this.hpHighFilter.connect(this.hpAirFilter);
       this.hpAirFilter.connect(this.compressorNode);
       this.compressorNode.connect(this.dryGain);
-      this.dryGain.connect(this.masterGain);
+      this.dryGain.connect(this.limiterNode);
 
-      // Cableado interno Crossfeed
+      // Crossfeed -> Limitador
       this.crossfeedSplitter.connect(this.crossfeedDelayL, 0);
       this.crossfeedDelayL.connect(this.crossfeedFilterL);
       this.crossfeedFilterL.connect(this.crossfeedMerger, 0, 1);
@@ -214,13 +258,25 @@ class VishaAudioEngine {
       this.crossfeedFilterR.connect(this.crossfeedMerger, 0, 0);
 
       this.crossfeedMerger.connect(this.crossfeedGain);
-      this.crossfeedGain.connect(this.masterGain);
+      this.crossfeedGain.connect(this.limiterNode);
 
-      // Cableado interno Convolución
+      // Expansor Mid/Side -> Limitador
+      this.sideSplitter.connect(this.sidePosL, 0);
+      this.sideSplitter.connect(this.sideNegR, 1);
+      this.sidePosL.connect(this.sideHighPass);
+      this.sideNegR.connect(this.sideHighPass);
+      this.sideHighPass.connect(this.sideAmountGain);
+      this.sideAmountGain.connect(this.sideMerger, 0, 0);
+      this.sideAmountGain.connect(this.sideInvertGain);
+      this.sideInvertGain.connect(this.sideMerger, 0, 1);
+      this.sideMerger.connect(this.limiterNode);
+
+      // Convolución -> Limitador
       this.convolverNode.connect(this.wetGain);
-      this.wetGain.connect(this.masterGain);
+      this.wetGain.connect(this.limiterNode);
 
-      // Salida estándar limpia (100%) + Analizador
+      // Salida final limpia + Analizador
+      this.limiterNode.connect(this.masterGain);
       this.masterGain.connect(this.analyser);
       this.analyser.connect(ctx.destination);
 
@@ -285,8 +341,7 @@ class VishaAudioEngine {
       useDsp &&
       (this.lastHeadphoneMode === 'estudio' ||
         this.lastHeadphoneMode === 'espacial' ||
-        this.lastHeadphoneMode === 'bose' ||
-        this.lastHeadphoneMode === 'dolby_atmos');
+        this.lastHeadphoneMode === 'bose');
     if (needsCrossfeed && !this.isCrossfeedConnected && this.crossfeedSplitter) {
       this.compressorNode.connect(this.crossfeedSplitter);
       this.isCrossfeedConnected = true;
@@ -297,6 +352,24 @@ class VishaAudioEngine {
         // Ignorar
       }
       this.isCrossfeedConnected = false;
+    }
+
+    const needsSideWidening =
+      useDsp &&
+      (this.lastHeadphoneMode === 'dolby_atmos' ||
+        this.lastHeadphoneMode === 'jbl' ||
+        this.lastHeadphoneMode === 'bose' ||
+        this.lastHeadphoneMode === 'espacial');
+    if (needsSideWidening && !this.isSideConnected && this.sideSplitter) {
+      this.compressorNode.connect(this.sideSplitter);
+      this.isSideConnected = true;
+    } else if (!needsSideWidening && this.isSideConnected && this.sideSplitter) {
+      try {
+        this.compressorNode.disconnect(this.sideSplitter);
+      } catch {
+        // Ignorar
+      }
+      this.isSideConnected = false;
     }
 
     const needsConvolver =
@@ -408,6 +481,7 @@ class VishaAudioEngine {
       !ctx ||
       !this.dryGain ||
       !this.crossfeedGain ||
+      !this.sideAmountGain ||
       !this.wetGain ||
       !this.hpSubFilter ||
       !this.hpMidFilter ||
@@ -422,16 +496,17 @@ class VishaAudioEngine {
 
     let dry = 1;
     let crossfeed = 0;
+    let sideWidth = 0;
     let wet = 0;
-    let subFreq = 60;
+    let subFreq = 80;
     let subGain = 0;
     let midFreq = 260;
     let midQ = 1.1;
     let midGain = 0;
     let highFreq = 3400;
-    let highQ = 1.2;
+    let highQ = 1.1;
     let highGain = 0;
-    let airFreq = 10000;
+    let airFreq = 9500;
     let airGain = 0;
     let master = 1;
 
@@ -445,81 +520,87 @@ class VishaAudioEngine {
         break;
       case 'espacial':
         dry = 0.88;
-        crossfeed = 0.1;
-        wet = 0.24;
-        highGain = 1.2;
+        crossfeed = 0.08;
+        sideWidth = 0.28;
+        wet = 0.28;
+        highGain = 1.8;
         break;
       case 'iem':
-        subGain = 3.2;
-        midGain = -2.2;
-        highGain = 2.6;
-        master = 0.96;
+        subFreq = 70;
+        subGain = 3.8;
+        midGain = -2.4;
+        highGain = 3.0;
+        master = 0.98;
         break;
       case 'nocturno':
         subGain = -2.5;
-        highGain = 1.5;
-        master = 1.04;
+        highGain = 1.8;
+        master = 1.06;
         break;
       case 'concierto':
-        dry = 0.82;
-        wet = 0.34;
-        subGain = 1.4;
+        dry = 0.8;
+        wet = 0.38;
+        subGain = 1.8;
         break;
       case 'bose':
-        // Firma cálida envolvente: subgrave profundo + cuerpo en medios-graves + agudos sedosos
-        dry = 0.92;
-        crossfeed = 0.14;
-        wet = 0.08;
-        subFreq = 75;
-        subGain = 3.8;
-        midFreq = 220;
-        midQ = 0.9;
-        midGain = 2.4;
-        highFreq = 2800;
-        highQ = 1.1;
-        highGain = 1.8;
-        airFreq = 10500;
-        airGain = 1.5;
-        master = 0.92;
+        // Calidez profunda Bose: cuerpo rico en 100-240 Hz, voces suaves sin estridencia y sala íntima
+        dry = 0.9;
+        crossfeed = 0.18;
+        sideWidth = 0.14;
+        wet = 0.18;
+        subFreq = 110;
+        subGain = 5.5;
+        midFreq = 240;
+        midQ = 0.85;
+        midGain = 4.0;
+        highFreq = 2600;
+        highQ = 1.0;
+        highGain = 1.4;
+        airFreq = 7800;
+        airGain = -1.6;
+        master = 1.0;
         break;
       case 'jbl':
-        // Firma energética y contundente: pegada firme en bajos, limpieza de medios y agudos nítidos
-        dry = 1;
+        // Pegada energética JBL: bajos contundentes, medios limpios en V y brillo cristalino definido
+        dry = 1.0;
         crossfeed = 0;
+        sideWidth = 0.22;
         wet = 0;
-        subFreq = 88;
-        subGain = 5.5;
-        midFreq = 340;
-        midQ = 1.2;
-        midGain = -2.5;
-        highFreq = 4200;
-        highQ = 1.3;
-        highGain = 3.2;
-        airFreq = 9500;
-        airGain = 3.6;
-        master = 0.9;
+        subFreq = 95;
+        subGain = 7.5;
+        midFreq = 450;
+        midQ = 1.0;
+        midGain = -4.2;
+        highFreq = 3800;
+        highQ = 1.1;
+        highGain = 4.6;
+        airFreq = 8500;
+        airGain = 5.4;
+        master = 0.98;
         break;
       case 'dolby_atmos':
-        // Inmersión espacial 3D: extensión subgrave de cine, diálogo cristalino y reflexiones panorámicas
-        dry = 0.88;
-        crossfeed = 0.16;
-        wet = 0.28;
-        subFreq = 62;
-        subGain = 4.2;
-        midFreq = 300;
+        // Inmersión espacial 3D Dolby Atmos: escena panorámica M/S abierta, diálogo nítido y altura 3D
+        dry = 0.86;
+        crossfeed = 0;
+        sideWidth = 0.54;
+        wet = 0.44;
+        subFreq = 75;
+        subGain = 5.8;
+        midFreq = 320;
         midQ = 1.0;
-        midGain = -1.6;
-        highFreq = 3200;
-        highQ = 1.1;
-        highGain = 3.4;
-        airFreq = 11000;
-        airGain = 4.0;
-        master = 0.95;
+        midGain = -3.0;
+        highFreq = 3100;
+        highQ = 0.95;
+        highGain = 5.0;
+        airFreq = 9500;
+        airGain = 5.5;
+        master = 1.02;
         break;
     }
 
     this.setParam(this.dryGain.gain, dry, 0.03);
     this.setParam(this.crossfeedGain.gain, crossfeed, 0.03);
+    this.setParam(this.sideAmountGain.gain, sideWidth, 0.03);
     this.setParam(this.wetGain.gain, wet, 0.03);
 
     this.setParam(this.hpSubFilter.frequency, subFreq, 0.03);
@@ -554,19 +635,9 @@ class VishaAudioEngine {
       this.setParam(this.compressorNode.threshold, -16, 0.03);
       this.setParam(this.compressorNode.knee, 14, 0.03);
       this.setParam(this.compressorNode.ratio, 3.2, 0.03);
-    } else if (mode === 'dolby_atmos') {
-      this.setParam(this.compressorNode.threshold, -14, 0.03);
-      this.setParam(this.compressorNode.knee, 16, 0.03);
-      this.setParam(this.compressorNode.ratio, 2.8, 0.03);
-    } else if (mode === 'jbl') {
-      this.setParam(this.compressorNode.threshold, -9, 0.03);
-      this.setParam(this.compressorNode.knee, 12, 0.03);
-      this.setParam(this.compressorNode.ratio, 2.4, 0.03);
-    } else if (mode === 'bose') {
-      this.setParam(this.compressorNode.threshold, -11, 0.03);
-      this.setParam(this.compressorNode.knee, 15, 0.03);
-      this.setParam(this.compressorNode.ratio, 2.0, 0.03);
     } else {
+      // Sin compresión agresiva en Bose/JBL/Dolby Atmos para no aplastar el golpe de graves;
+      // el limitador final protege contra cualquier saturación o distorsión.
       this.setParam(this.compressorNode.threshold, -1, 0.03);
       this.setParam(this.compressorNode.knee, 0, 0.03);
       this.setParam(this.compressorNode.ratio, 1, 0.03);
