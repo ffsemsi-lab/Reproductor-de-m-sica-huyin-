@@ -1,0 +1,194 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #0b0d12;
+  --bg-surface: #13161f;
+  --bg-elevated: #1b1f2b;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+  --text-muted: #6b7280;
+  --accent: #f59e0b;
+  --accent-contrast: #0b0d12;
+  --accent-soft: rgba(245, 158, 11, 0.14);
+}
+
+/* Tema Luz Pura */
+[data-theme="luz"] {
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --accent: #2563eb;
+  --accent-contrast: #ffffff;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+}
+
+/* Tema Bosque Profundo */
+[data-theme="bosque"] {
+  --bg-canvas: #08100d;
+  --bg-surface: #101b16;
+  --bg-elevated: #172720;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --text-primary: #ecfdf5;
+  --text-secondary: #94a39b;
+  --text-muted: #6ee7b7;
+  --accent: #10b981;
+  --accent-contrast: #04150e;
+  --accent-soft: rgba(16, 185, 129, 0.14);
+}
+
+/* Tema Ámbar Vinilo */
+[data-theme="ambar"] {
+  --bg-canvas: #120d0b;
+  --bg-surface: #1c1411;
+  --bg-elevated: #261b17;
+  --border-subtle: rgba(255, 235, 220, 0.09);
+  --text-primary: #faf5f0;
+  --text-secondary: #b8a599;
+  --text-muted: #8c7a6e;
+  --accent: #ea580c;
+  --accent-contrast: #ffffff;
+  --accent-soft: rgba(234, 88, 12, 0.16);
+}
+
+/* Tema Azul Medianoche */
+[data-theme="medianoche"] {
+  --bg-canvas: #070c18;
+  --bg-surface: #0e1629;
+  --bg-elevated: #16223d;
+  --border-subtle: rgba(186, 230, 253, 0.09);
+  --text-primary: #f0f9ff;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --accent: #0ea5e9;
+  --accent-contrast: #06121e;
+  --accent-soft: rgba(14, 165, 233, 0.15);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  }
+
+  .font-mono-tabular {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Sliders personalizados */
+input[type="range"].visha-range {
+  -webkit-appearance: none;
+  appearance: none;
+  accent-color: var(--accent);
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].visha-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--border-subtle);
+}
+
+input[type="range"].visha-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 9999px;
+  background: var(--accent);
+  border: 2px solid var(--bg-surface);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].visha-range:hover::-webkit-slider-thumb {
+  transform: scale(1.18);
+}
+
+/* Fader vertical para ecualizador */
+input[type="range"].eq-slider {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: ns-resize;
+}
+
+input[type="range"].eq-slider::-webkit-slider-runnable-track {
+  width: 6px;
+  border-radius: 9999px;
+  background: var(--border-subtle);
+}
+
+input[type="range"].eq-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 4px;
+  background: var(--accent);
+  border: 1.5px solid var(--bg-surface);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes slow-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-vinyl {
+  animation: slow-spin 18s linear infinite;
+}
+
+.animate-vinyl-paused {
+  animation: slow-spin 18s linear infinite;
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-vinyl,
+  .animate-vinyl-paused {
+    animation: none;
+  }
+}
+
+/* Scrollbars discretos */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 9999px;
+}

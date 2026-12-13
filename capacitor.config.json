@@ -1,0 +1,14 @@
+{
+  "appId": "com.huyin.reproductor",
+  "appName": "Huyin",
+  "webDir": "dist",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "disable",
+    "backgroundColor": "#0B0D12"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "disable"
+    }
+  }
+}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>琥音Hǔyīn — Reproductor Local de Música y Video</title>
+    <meta name="description" content="Reproductor multimedia local sin anuncios ni internet. Música y video con ecualizador de 10 bandas, modos de auriculares y subtítulos personalizados." />
+    <meta name="theme-color" content="#0b0d12" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="琥音Hǔyīn" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="/huyin-icon.png" />
+    <meta property="og:title" content="琥音Hǔyīn — Reproductor Local de Música y Video" />
+    <meta property="og:description" content="Reproductor multimedia local sin anuncios ni internet con ecualizador profesional y subtítulos personalizados." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      (function () {
+        var timer = setTimeout(function () {
+          if (window.__HUYIN_MOUNTED__) return;
+          var root = document.getElementById('root');
+          if (!root || root.childElementCount > 0) return;
+          root.innerHTML =
+            '<div style="min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#f3f4f6;font-family:system-ui,sans-serif;padding:24px;text-align:center">' +
+            '<div style="max-width:360px">' +
+            '<h1 style="font-size:18px;font-weight:700;margin:0 0 8px">琥音Hǔyīn</h1>' +
+            '<p style="font-size:14px;color:#9ca3af;margin:0 0 18px;line-height:1.5">La aplicación tardó en iniciar o tiene una caché anterior desactualizada.</p>' +
+            '<button id="huyin-repair-btn" type="button" style="background:#f59e0b;color:#0b0d12;border:none;border-radius:12px;padding:11px 18px;font-size:14px;font-weight:600;cursor:pointer">Reparar y recargar</button>' +
+            '</div></div>';
+          var btn = document.getElementById('huyin-repair-btn');
+          if (btn) {
+            btn.addEventListener('click', function () {
+              Promise.resolve()
+                .then(function () {
+                  if ('caches' in window) {
+                    return caches.keys().then(function (keys) {
+                      return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                    });
+                  }
+                })
+                .then(function () {
+                  if ('serviceWorker' in navigator) {
+                    return navigator.serviceWorker.getRegistrations().then(function (regs) {
+                      return Promise.all(regs.map(function (r) { return r.unregister(); }));
+                    });
+                  }
+                })
+                .finally(function () {
+                  window.location.reload();
+                });
+            });
+          }
+        }, 6500);
+        window.__HUYIN_CLEAR_WATCHDOG__ = function () {
+          clearTimeout(timer);
+        };
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
