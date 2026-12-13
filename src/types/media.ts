@@ -64,7 +64,10 @@ export type HeadphoneModeId =
   | 'espacial'
   | 'iem'
   | 'nocturno'
-  | 'concierto';
+  | 'concierto'
+  | 'bose'
+  | 'jbl'
+  | 'dolby_atmos';
 
 export type ThemeId =
   | 'obsidiana'

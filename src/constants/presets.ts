@@ -83,6 +83,24 @@ export const HEADPHONE_MODES: HeadphoneModeInfo[] = [
     subtitle: 'Acústica cálida de auditorio',
     description: 'Convolución estéreo generada localmente que recrea la reverberación natural de una sala sinfónica.',
   },
+  {
+    id: 'bose',
+    name: 'Sonido Bose',
+    subtitle: 'Calidez envolvente y graves profundos',
+    description: 'Perfil DSP de cuerpo cálido: refuerza subgraves suaves, redondea medios vocales y suaviza agudos sin fatiga.',
+  },
+  {
+    id: 'jbl',
+    name: 'Sonido JBL',
+    subtitle: 'Pegada potente y brillo dinámico',
+    description: 'Firma acústica energética con bajos contundentes, medios limpios y agudos definidos con control de picos.',
+  },
+  {
+    id: 'dolby_atmos',
+    name: 'Sonido Dolby Atmos',
+    subtitle: 'Inmersión espacial 3D multicanal',
+    description: 'Motor espacial por software con reflexiones 3D, claridad de diálogos y amplitud panorámica envolvente.',
+  },
 ];
 
 export interface ThemeInfo {
