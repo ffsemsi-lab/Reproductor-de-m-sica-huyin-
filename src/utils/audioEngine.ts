@@ -47,10 +47,11 @@ function createAtmosImpulseResponse(ctx: AudioContext): AudioBuffer {
     let lpPrev = 0;
     for (let i = preDelaySamples; i < length; i++) {
       const n = i - preDelaySamples;
-      const env = Math.pow(1 - n / (length - preDelaySamples), 3.6);
+      const env = Math.pow(1 - n / (length - preDelaySamples), 3.4);
       const white = Math.random() * 2 - 1;
-      lpPrev = lpPrev * 0.55 + white * 0.45;
-      channelData[i] += lpPrev * env * 0.22;
+      // Filtro paso bajo más cálido en reflexiones 3D para evitar brillo metálico
+      lpPrev = lpPrev * 0.74 + white * 0.26;
+      channelData[i] += lpPrev * env * 0.24;
     }
   }
   return impulse;
@@ -543,58 +544,58 @@ class VishaAudioEngine {
         subGain = 1.8;
         break;
       case 'bose':
-        // Calidez profunda Bose: cuerpo rico en 100-240 Hz, voces suaves sin estridencia y sala íntima
-        dry = 0.9;
-        crossfeed = 0.18;
-        sideWidth = 0.14;
+        // Calidez profunda y evidente de Bose: graves redondos, cuerpo cálido en medios-graves y agudos sedosos sin brillo agresivo
+        dry = 0.88;
+        crossfeed = 0.2;
+        sideWidth = 0.1;
         wet = 0.18;
-        subFreq = 110;
-        subGain = 5.5;
-        midFreq = 240;
-        midQ = 0.85;
-        midGain = 4.0;
-        highFreq = 2600;
+        subFreq = 125;
+        subGain = 6.5;
+        midFreq = 230;
+        midQ = 0.8;
+        midGain = 5.2;
+        highFreq = 2400;
         highQ = 1.0;
-        highGain = 1.4;
-        airFreq = 7800;
-        airGain = -1.6;
-        master = 1.0;
-        break;
-      case 'jbl':
-        // Pegada energética JBL: bajos contundentes, medios limpios en V y brillo cristalino definido
-        dry = 1.0;
-        crossfeed = 0;
-        sideWidth = 0.22;
-        wet = 0;
-        subFreq = 95;
-        subGain = 7.5;
-        midFreq = 450;
-        midQ = 1.0;
-        midGain = -4.2;
-        highFreq = 3800;
-        highQ = 1.1;
-        highGain = 4.6;
-        airFreq = 8500;
-        airGain = 5.4;
+        highGain = 0.8;
+        airFreq = 6500;
+        airGain = -3.2;
         master = 0.98;
         break;
-      case 'dolby_atmos':
-        // Inmersión espacial 3D Dolby Atmos: escena panorámica M/S abierta, diálogo nítido y altura 3D
-        dry = 0.86;
+      case 'jbl':
+        // Pegada seca y explosiva JBL: bajo contundente directo, medios limpios en V y agudos vivos brillantes sin eco
+        dry = 1.0;
         crossfeed = 0;
-        sideWidth = 0.54;
-        wet = 0.44;
-        subFreq = 75;
-        subGain = 5.8;
-        midFreq = 320;
-        midQ = 1.0;
-        midGain = -3.0;
-        highFreq = 3100;
-        highQ = 0.95;
-        highGain = 5.0;
+        sideWidth = 0.16;
+        wet = 0;
+        subFreq = 105;
+        subGain = 8.2;
+        midFreq = 480;
+        midQ = 1.05;
+        midGain = -4.8;
+        highFreq = 4200;
+        highQ = 1.2;
+        highGain = 4.8;
         airFreq = 9500;
-        airGain = 5.5;
-        master = 1.02;
+        airGain = 5.2;
+        master = 0.97;
+        break;
+      case 'dolby_atmos':
+        // Dolby Atmos estilo TV/Cine: subgrave profundo y envolvente, diálogo nítido al centro, escena 3D muy ancha y cero brillo chillón
+        dry = 0.85;
+        crossfeed = 0;
+        sideWidth = 0.62;
+        wet = 0.46;
+        subFreq = 88;
+        subGain = 7.2;
+        midFreq = 380;
+        midQ = 0.9;
+        midGain = -2.8;
+        highFreq = 2800;
+        highQ = 0.95;
+        highGain = 1.8;
+        airFreq = 9000;
+        airGain = -1.0;
+        master = 1.04;
         break;
     }
 

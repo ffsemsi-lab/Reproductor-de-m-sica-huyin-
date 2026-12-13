@@ -14,7 +14,7 @@ if (isCapacitorNative()) {
   if ('caches' in window) {
     void caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))));
   }
-} else {
+} else if (import.meta.env.PROD) {
   registerSW({immediate: true});
 }
 

@@ -55,7 +55,7 @@ export default defineConfig(() => {
           globIgnores: ['**/assets/aistudio/**'],
         },
         devOptions: {
-          enabled: true,
+          enabled: process.env.DISABLE_HMR !== 'true',
           type: 'module',
         },
       }),
